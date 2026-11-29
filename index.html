@@ -1,317 +1,344 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>卫星 3D 可视化 · ISS 真实轨道 + 可见窗口</title>
-  <link rel="stylesheet" href="node_modules/cesium/Build/Cesium/Widgets/widgets.css">
-  <style>
-    html,
-    body,
-    #cesiumContainer {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-    }
-
-    #toolbar {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.72);
-      color: #fff;
-      padding: 8px 12px;
-      border-radius: 4px;
-      font: 13px/1.6 sans-serif;
-    }
-
-    #status {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.72);
-      color: #7CFC00;
-      padding: 8px 12px;
-      border-radius: 4px;
-      font: 13px/1.6 "Consolas", monospace;
-      white-space: pre;
-    }
-
-    #passes {
-      position: absolute;
-      left: 10px;
-      bottom: 60px;
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.72);
-      color: #fff;
-      padding: 8px 12px;
-      border-radius: 4px;
-      font: 12px/1.7 sans-serif;
-      max-height: 40%;
-      overflow-y: auto;
-    }
-
-    #passes .title {
-      font-weight: bold;
-      color: #7CFC00;
-      margin-bottom: 2px;
-    }
-
-    #passes .row span {
-      font-family: "Consolas", monospace;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卫星 3D 可视化 · ISS 真实轨道 + 可见窗口</title>
+<link rel="stylesheet" href="node_modules/cesium/Build/Cesium/Widgets/widgets.css">
+<style>
+  html, body, #cesiumContainer {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  #toolbar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font: 13px/1.6 sans-serif;
+  }
+  #status {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.72);
+    color: #7CFC00;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font: 13px/1.6 "Consolas", monospace;
+    white-space: pre;
+  }
+  #passes {
+    position: absolute;
+    left: 10px;
+    bottom: 60px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font: 12px/1.7 sans-serif;
+    max-height: 40%;
+    overflow-y: auto;
+  }
+  #passes .title { font-weight: bold; color: #7CFC00; margin-bottom: 2px; }
+  #passes .row span { font-family: "Consolas", monospace; }
+</style>
 </head>
-
 <body>
-  <div id="cesiumContainer"></div>
-  <div id="toolbar">ISS (ZARYA) · NORAD 25544 · TLE 真实轨道 · 高度约 415 km · 倾角 51.64° · 周期 92.9 min</div>
-  <div id="status">—</div>
-  <div id="passes">
-    <div class="title">地面站可见窗口 (UTC)</div>
-    <div id="passList">计算中…</div>
-  </div>
-  <script>window.CESIUM_BASE_URL = 'node_modules/cesium/Build/Cesium/';</script>
-  <script src="node_modules/cesium/Build/Cesium/Cesium.js"></script>
-  <script src="node_modules/satellite.js/dist/satellite.min.js"></script>
-  <script>
-    // ISS (ZARYA) 真实轨道根数，epoch 2026-11-27 (26331.5)
-    const TLE_LINE1 = '1 25544U 98067A   26331.50000000  .00020749  00000-0  37896-3 0  9998';
-    const TLE_LINE2 = '2 25544  51.6433  59.2583 0008217  16.4489 347.6017 15.51174618 96075';
-    const satrec = satellite.twoline2satrec(TLE_LINE1, TLE_LINE2);
+<div id="cesiumContainer"></div>
+<div id="toolbar">ISS (ZARYA) · NORAD 25544 · 高度约 415 km · 倾角 51.64° · 周期 92.9 min · <span id="tleState">TLE 加载中…</span></div>
+<div id="status">—</div>
+<div id="passes"><div class="title">地面站可见窗口 (UTC)</div><div id="passList">计算中…</div></div>
+<script>window.CESIUM_BASE_URL = 'node_modules/cesium/Build/Cesium/';</script>
+<script src="node_modules/cesium/Build/Cesium/Cesium.js"></script>
+<script src="node_modules/satellite.js/dist/satellite.min.js"></script>
+<script>
+// ISS (ZARYA) 离线缓存根数（网络不可用时的回退），epoch 2026-11-27
+const TLE_FALLBACK_LINE1 = '1 25544U 98067A   26331.50000000  .00020749  00000-0  37896-3 0  9998';
+const TLE_FALLBACK_LINE2 = '2 25544  51.6433  59.2583 0008217  16.4489 347.6017 15.51174618 96075';
 
-    // 地面站：北京（经纬度弧度制 + 高度 km）
-    const STATION = {
-      longitude: Cesium.Math.toRadians(116.39),
-      latitude: Cesium.Math.toRadians(39.90),
-      height: 0.05,
-    };
-    const stationCartesian = Cesium.Cartesian3.fromDegrees(116.39, 39.90, 50);
-    const VISIBLE_ELEV_DEG = 0;
+let satrec;
 
-    const viewer = new Cesium.Viewer('cesiumContainer', {
-      baseLayer: Cesium.ImageryLayer.fromProviderAsync(
-        Cesium.TileMapServiceImageryProvider.fromUrl(
-          Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII')
-        )
-      ),
-      baseLayerPicker: false,
-      geocoder: false,
-      homeButton: false,
-      sceneModePicker: false,
-      navigationHelpButton: false,
-      animation: true,
-      timeline: true,
-      fullscreenButton: false,
-      infoBox: false,
-      selectionIndicator: false,
-    });
-
-    const start = Cesium.JulianDate.fromDate(new Date(Date.UTC(2026, 10, 27, 0, 0, 0)));
-    const stop = Cesium.JulianDate.addHours(start, 24, new Cesium.JulianDate());
-    viewer.clock.startTime = start.clone();
-    viewer.clock.stopTime = stop.clone();
-    viewer.clock.currentTime = start.clone();
-    viewer.clock.clockRange = Cesium.ClockRange.LOOP_STOP;
-    viewer.clock.multiplier = 60;
-    viewer.timeline.zoomTo(start, stop);
-
-    // 由 TLE 经 SGP4 解算卫星的 ECEF 位置（米）
-    function satPosition(date) {
-      const pv = satellite.propagate(satrec, date);
-      if (!pv) return null;
-      const gmst = satellite.gstime(date);
-      const ecf = satellite.eciToEcf(pv.position, gmst);
-      return new Cesium.Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000);
-    }
-
-    // 地面站视线角（仰角 rad、方位 rad、斜距 km）
-    function lookAngles(date) {
-      const pv = satellite.propagate(satrec, date);
-      if (!pv) return null;
-      const gmst = satellite.gstime(date);
-      const ecf = satellite.eciToEcf(pv.position, gmst);
-      return satellite.ecfToLookAngles(STATION, ecf);
-    }
-
-    // 轨道线：采样一个完整周期（约 92.9 min），按可见性分段着色
-    const PERIOD_SEC = 92.9 * 60;
-    const SAMPLES = 720;
-    const orbitStartMs = Cesium.JulianDate.toDate(start).getTime();
-    const orbitPositions = [];
-    const orbitVisible = [];
-    for (let i = 0; i <= SAMPLES; i++) {
-      const d = new Date(orbitStartMs + (i / SAMPLES) * PERIOD_SEC * 1000);
-      orbitPositions.push(satPosition(d));
-      const la = lookAngles(d);
-      orbitVisible.push(!!la && Cesium.Math.toDegrees(la.elevation) > VISIBLE_ELEV_DEG);
-    }
-
-    // 环形分段：处理可见段跨越采样起点的情况
-    function buildRingSegments(positions, flags) {
-      const n = positions.length;
-      const segments = [];
-      let boundary = 0;
-      for (let i = 0; i < n; i++) {
-        if (flags[i] !== flags[(i + 1) % n]) { boundary = (i + 1) % n; break; }
+// 自动拉取最新 TLE（CelesTrak），失败回退离线缓存
+async function loadTle() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const resp = await fetch(
+      'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE',
+      { signal: ctrl.signal }
+    );
+    clearTimeout(timer);
+    if (resp.ok) {
+      const text = await resp.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+      if (lines.length >= 3 && lines[1].startsWith('1 ') && lines[2].startsWith('2 ')) {
+        return { line1: lines[1], line2: lines[2], fresh: true };
       }
-      let curFlag = flags[boundary];
-      let curPts = [];
-      for (let k = 0; k < n; k++) {
-        const idx = (boundary + k) % n;
-        if (flags[idx] !== curFlag) {
-          segments.push({ visible: curFlag, pts: curPts });
-          curPts = [];
-          curFlag = flags[idx];
-        }
-        curPts.push(positions[idx]);
-      }
-      if (curPts.length) segments.push({ visible: curFlag, pts: curPts });
-      return segments;
     }
+  } catch (e) { /* 网络/CORS 失败，走回退 */ }
+  return { line1: TLE_FALLBACK_LINE1, line2: TLE_FALLBACK_LINE2, fresh: false };
+}
 
-    buildRingSegments(orbitPositions, orbitVisible).forEach((seg) => {
-      if (seg.pts.length < 2) return;
-      viewer.entities.add({
-        polyline: {
-          positions: seg.pts,
-          width: seg.visible ? 2.5 : 1.2,
-          material: seg.visible
-            ? Cesium.Color.LIME.withAlpha(0.9)
-            : Cesium.Color.CYAN.withAlpha(0.35),
-        },
-      });
-    });
+// 地面站：北京（经纬度弧度制 + 高度 km）
+const STATION = {
+  longitude: Cesium.Math.toRadians(116.39),
+  latitude: Cesium.Math.toRadians(39.90),
+  height: 0.05,
+};
+const stationCartesian = Cesium.Cartesian3.fromDegrees(116.39, 39.90, 50);
+const VISIBLE_ELEV_DEG = 0;
 
-    // 地面站覆盖圈（仰角 0° 时地表可见范围 ≈ 2240 km）
-    viewer.entities.add({
-      position: stationCartesian,
-      ellipse: {
-        semiMajorAxis: 2240 * 1000,
-        semiMinorAxis: 2240 * 1000,
-        material: Cesium.Color.LIME.withAlpha(0.06),
-        outline: true,
-        outlineColor: Cesium.Color.LIME.withAlpha(0.35),
-      },
-    });
+// 由 TLE 经 SGP4 解算卫星的 ECEF 位置（米）
+function satPosition(date) {
+  const pv = satellite.propagate(satrec, date);
+  if (!pv) return null;
+  const gmst = satellite.gstime(date);
+  const ecf = satellite.eciToEcf(pv.position, gmst);
+  return new Cesium.Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000);
+}
 
-    // 地面站 → 卫星 动态视线（仅可见时显示）
+// 地面站视线角（仰角 rad、方位 rad、斜距 km）
+function lookAngles(date) {
+  const pv = satellite.propagate(satrec, date);
+  if (!pv) return null;
+  const gmst = satellite.gstime(date);
+  const ecf = satellite.eciToEcf(pv.position, gmst);
+  return satellite.ecfToLookAngles(STATION, ecf);
+}
+
+const PERIOD_SEC = 92.9 * 60;
+const SAMPLES = 720;
+const start = Cesium.JulianDate.fromDate(new Date(Date.UTC(2026, 10, 27, 0, 0, 0)));
+const stop = Cesium.JulianDate.addHours(start, 24, new Cesium.JulianDate());
+
+async function main() {
+  const tle = await loadTle();
+  satrec = satellite.twoline2satrec(tle.line1, tle.line2);
+  document.getElementById('tleState').textContent =
+    tle.fresh ? 'TLE 实时拉取 ✓' : 'TLE 离线缓存';
+
+  const viewer = new Cesium.Viewer('cesiumContainer', {
+    baseLayer: Cesium.ImageryLayer.fromProviderAsync(
+      Cesium.TileMapServiceImageryProvider.fromUrl(
+        Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII')
+      )
+    ),
+    baseLayerPicker: false,
+    geocoder: false,
+    homeButton: false,
+    sceneModePicker: false,
+    navigationHelpButton: false,
+    animation: true,
+    timeline: true,
+    fullscreenButton: false,
+    infoBox: false,
+    selectionIndicator: false,
+  });
+
+  viewer.clock.startTime = start.clone();
+  viewer.clock.stopTime = stop.clone();
+  viewer.clock.currentTime = start.clone();
+  viewer.clock.clockRange = Cesium.ClockRange.LOOP_STOP;
+  viewer.clock.multiplier = 60;
+  viewer.timeline.zoomTo(start, stop);
+
+  const orbitStartMs = Cesium.JulianDate.toDate(start).getTime();
+  const orbitPositions = [];
+  const orbitVisible = [];
+  const groundTrack = [];
+  for (let i = 0; i <= SAMPLES; i++) {
+    const d = new Date(orbitStartMs + (i / SAMPLES) * PERIOD_SEC * 1000);
+    const pv = satellite.propagate(satrec, d);
+    if (!pv) continue;
+    const gmst = satellite.gstime(d);
+    orbitPositions.push(satPosition(d));
+    const la = lookAngles(d);
+    orbitVisible.push(!!la && Cesium.Math.toDegrees(la.elevation) > VISIBLE_ELEV_DEG);
+    // 星下点（地表投影）
+    const geo = satellite.eciToGeodetic(pv.position, gmst);
+    groundTrack.push(Cesium.Cartesian3.fromRadians(geo.longitude, geo.latitude, 0));
+  }
+
+  // 环形分段：处理可见段跨越采样起点的情况
+  function buildRingSegments(positions, flags) {
+    const n = positions.length;
+    const segments = [];
+    let boundary = 0;
+    for (let i = 0; i < n; i++) {
+      if (flags[i] !== flags[(i + 1) % n]) { boundary = (i + 1) % n; break; }
+    }
+    let curFlag = flags[boundary];
+    let curPts = [];
+    for (let k = 0; k < n; k++) {
+      const idx = (boundary + k) % n;
+      if (flags[idx] !== curFlag) {
+        segments.push({ visible: curFlag, pts: curPts });
+        curPts = [];
+        curFlag = flags[idx];
+      }
+      curPts.push(positions[idx]);
+    }
+    if (curPts.length) segments.push({ visible: curFlag, pts: curPts });
+    return segments;
+  }
+
+  buildRingSegments(orbitPositions, orbitVisible).forEach((seg) => {
+    if (seg.pts.length < 2) return;
     viewer.entities.add({
       polyline: {
-        positions: new Cesium.CallbackProperty((time) => {
-          const date = Cesium.JulianDate.toDate(time);
-          const la = lookAngles(date);
-          if (!la || Cesium.Math.toDegrees(la.elevation) <= VISIBLE_ELEV_DEG) return [];
-          const satP = satPosition(date);
-          return [stationCartesian, satP];
-        }, false),
-        width: 2,
-        material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.LIME }),
+        positions: seg.pts,
+        width: seg.visible ? 2.5 : 1.2,
+        material: seg.visible
+          ? Cesium.Color.LIME.withAlpha(0.9)
+          : Cesium.Color.CYAN.withAlpha(0.35),
       },
     });
+  });
 
-    // 卫星实体：位置随地球时间实时解算
-    viewer.entities.add({
-      position: new Cesium.CallbackProperty((time) => {
-        return satPosition(Cesium.JulianDate.toDate(time));
+  // 星下点地面轨迹（橙色，贴合地表）
+  viewer.entities.add({
+    polyline: {
+      positions: groundTrack,
+      width: 1.5,
+      material: Cesium.Color.ORANGE.withAlpha(0.7),
+    },
+  });
+
+  // 地面站覆盖圈（仰角 0° 时地表可见范围 ≈ 2240 km）
+  viewer.entities.add({
+    position: stationCartesian,
+    ellipse: {
+      semiMajorAxis: 2240 * 1000,
+      semiMinorAxis: 2240 * 1000,
+      material: Cesium.Color.LIME.withAlpha(0.06),
+      outline: true,
+      outlineColor: Cesium.Color.LIME.withAlpha(0.35),
+    },
+  });
+
+  // 地面站 → 卫星 动态视线（仅可见时显示）
+  viewer.entities.add({
+    polyline: {
+      positions: new Cesium.CallbackProperty((time) => {
+        const date = Cesium.JulianDate.toDate(time);
+        const la = lookAngles(date);
+        if (!la || Cesium.Math.toDegrees(la.elevation) <= VISIBLE_ELEV_DEG) return [];
+        return [stationCartesian, satPosition(date)];
       }, false),
-      point: {
-        pixelSize: 8,
-        color: Cesium.Color.YELLOW,
-        outlineColor: Cesium.Color.BLACK,
-        outlineWidth: 1,
-      },
-      label: {
-        text: 'ISS',
-        font: '12px sans-serif',
-        fillColor: Cesium.Color.WHITE,
-        showBackground: true,
-        backgroundColor: new Cesium.Color(0.1, 0.1, 0.1, 0.8),
-        pixelOffset: new Cesium.Cartesian2(0, -14),
-      },
-    });
+      width: 2,
+      material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.LIME }),
+    },
+  });
 
-    viewer.entities.add({
-      position: stationCartesian,
-      point: { pixelSize: 6, color: Cesium.Color.LIME },
-      label: {
-        text: '地面站',
-        font: '12px sans-serif',
-        pixelOffset: new Cesium.Cartesian2(0, -12),
-      },
-    });
+  // 卫星实体：3D 球体 + 标签，位置随地球时间实时解算
+  viewer.entities.add({
+    position: new Cesium.CallbackProperty((time) => {
+      return satPosition(Cesium.JulianDate.toDate(time));
+    }, false),
+    ellipsoid: {
+      radii: new Cesium.Cartesian3(30000, 30000, 30000),
+      material: Cesium.Color.GOLD,
+      outline: true,
+      outlineColor: Cesium.Color.BLACK,
+    },
+    label: {
+      text: 'ISS',
+      font: '12px sans-serif',
+      fillColor: Cesium.Color.WHITE,
+      showBackground: true,
+      backgroundColor: new Cesium.Color(0.1, 0.1, 0.1, 0.8),
+      pixelOffset: new Cesium.Cartesian2(0, -40),
+    },
+  });
 
-    viewer.camera.setView({
-      destination: new Cesium.Cartesian3(
-        Cesium.Ellipsoid.WGS84.maximumRadius * 1.6,
-        Cesium.Ellipsoid.WGS84.maximumRadius * 1.6,
-        Cesium.Ellipsoid.WGS84.maximumRadius * 0.9
-      ),
-    });
+  viewer.entities.add({
+    position: stationCartesian,
+    point: { pixelSize: 7, color: Cesium.Color.LIME },
+    label: {
+      text: '地面站',
+      font: '12px sans-serif',
+      pixelOffset: new Cesium.Cartesian2(0, -12),
+    },
+  });
 
-    // 计算 24h 内所有可见窗口（仰角 > 0°）
-    function computePasses() {
-      const passes = [];
-      const stepMs = 10 * 1000;
-      const startMs = Cesium.JulianDate.toDate(start).getTime();
-      const endMs = Cesium.JulianDate.toDate(stop).getTime();
-      let inPass = false;
-      let passStart = null;
-      let maxElev = -Infinity;
-      for (let t = startMs; t <= endMs; t += stepMs) {
-        const la = lookAngles(new Date(t));
-        const elevDeg = la ? Cesium.Math.toDegrees(la.elevation) : -Infinity;
-        if (elevDeg > VISIBLE_ELEV_DEG) {
-          if (!inPass) { inPass = true; passStart = t; maxElev = -Infinity; }
-          if (elevDeg > maxElev) maxElev = elevDeg;
-        } else if (inPass) {
-          passes.push({ start: passStart, end: t, maxElev });
-          inPass = false;
-        }
+  viewer.camera.setView({
+    destination: new Cesium.Cartesian3(
+      Cesium.Ellipsoid.WGS84.maximumRadius * 1.6,
+      Cesium.Ellipsoid.WGS84.maximumRadius * 1.6,
+      Cesium.Ellipsoid.WGS84.maximumRadius * 0.9
+    ),
+  });
+
+  // 计算 24h 内所有可见窗口（仰角 > 0°）
+  function computePasses() {
+    const passes = [];
+    const stepMs = 10 * 1000;
+    const startMs = Cesium.JulianDate.toDate(start).getTime();
+    const endMs = Cesium.JulianDate.toDate(stop).getTime();
+    let inPass = false;
+    let passStart = null;
+    let maxElev = -Infinity;
+    for (let t = startMs; t <= endMs; t += stepMs) {
+      const la = lookAngles(new Date(t));
+      const elevDeg = la ? Cesium.Math.toDegrees(la.elevation) : -Infinity;
+      if (elevDeg > VISIBLE_ELEV_DEG) {
+        if (!inPass) { inPass = true; passStart = t; maxElev = -Infinity; }
+        if (elevDeg > maxElev) maxElev = elevDeg;
+      } else if (inPass) {
+        passes.push({ start: passStart, end: t, maxElev });
+        inPass = false;
       }
-      if (inPass) passes.push({ start: passStart, end: endMs, maxElev });
-      return passes;
     }
+    if (inPass) passes.push({ start: passStart, end: endMs, maxElev });
+    return passes;
+  }
 
-    function fmtUTC(ms) {
-      const d = new Date(ms);
-      return d.getUTCHours().toString().padStart(2, '0') + ':' +
-        d.getUTCMinutes().toString().padStart(2, '0');
-    }
+  function fmtUTC(ms) {
+    const d = new Date(ms);
+    return d.getUTCHours().toString().padStart(2, '0') + ':' +
+           d.getUTCMinutes().toString().padStart(2, '0');
+  }
 
-    const passListEl = document.getElementById('passList');
-    const passes = computePasses();
-    if (passes.length === 0) {
-      passListEl.textContent = '今天无可见过顶';
-    } else {
-      passListEl.innerHTML = passes.map((p) =>
-        '<div class="row"><span>' + fmtUTC(p.start) + ' – ' + fmtUTC(p.end) +
-        '</span> · 最大仰角 ' + p.maxElev.toFixed(1) + '° · ' +
-        Math.round((p.end - p.start) / 60000) + ' min</div>'
-      ).join('');
-    }
+  const passListEl = document.getElementById('passList');
+  const passes = computePasses();
+  if (passes.length === 0) {
+    passListEl.textContent = '今天无可见过顶';
+  } else {
+    passListEl.innerHTML = passes.map((p) =>
+      '<div class="row"><span>' + fmtUTC(p.start) + ' – ' + fmtUTC(p.end) +
+      '</span> · 最大仰角 ' + p.maxElev.toFixed(1) + '° · ' +
+      Math.round((p.end - p.start) / 60000) + ' min</div>'
+    ).join('');
+  }
 
-    // 实时状态面板：仰角 / 方位 / 斜距 / 可见性
-    const statusEl = document.getElementById('status');
-    viewer.clock.onTick.addEventListener((clock) => {
-      const la = lookAngles(Cesium.JulianDate.toDate(clock.currentTime));
-      if (!la) { statusEl.textContent = '—'; return; }
-      const elev = Cesium.Math.toDegrees(la.elevation);
-      const az = Cesium.Math.toDegrees(la.azimuth);
-      const visible = elev > VISIBLE_ELEV_DEG;
-      statusEl.textContent =
-        (visible ? '● 可见\n' : '○ 不可见\n') +
-        '仰角 ' + elev.toFixed(1) + '°\n' +
-        '方位 ' + az.toFixed(1) + '°\n' +
-        '斜距 ' + la.rangeSat.toFixed(0) + ' km';
-      statusEl.style.color = visible ? '#7CFC00' : '#888';
-    });
-  </script>
+  // 实时状态面板：仰角 / 方位 / 斜距 / 可见性
+  const statusEl = document.getElementById('status');
+  viewer.clock.onTick.addEventListener((clock) => {
+    const la = lookAngles(Cesium.JulianDate.toDate(clock.currentTime));
+    if (!la) { statusEl.textContent = '—'; return; }
+    const elev = Cesium.Math.toDegrees(la.elevation);
+    const az = Cesium.Math.toDegrees(la.azimuth);
+    const visible = elev > VISIBLE_ELEV_DEG;
+    statusEl.textContent =
+      (visible ? '● 可见\n' : '○ 不可见\n') +
+      '仰角 ' + elev.toFixed(1) + '°\n' +
+      '方位 ' + az.toFixed(1) + '°\n' +
+      '斜距 ' + la.rangeSat.toFixed(0) + ' km';
+    statusEl.style.color = visible ? '#7CFC00' : '#888';
+  });
+}
+
+main();
+</script>
 </body>
-
 </html>
