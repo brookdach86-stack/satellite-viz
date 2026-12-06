@@ -245,26 +245,20 @@
       return EARTH_R_KM * Math.acos(EARTH_R_KM / (EARTH_R_KM + altKm));
     }
 
-    // 单周期闭环分段：处理可见段跨越采样起点的情况
-    function buildRingSegments(positions, flags) {
-      const n = positions.length;
+    // 线性分段：把已闭合的轨道按可见性切成连续段
+    function buildSegments(positions, flags) {
       const segments = [];
-      let boundary = 0;
-      for (let i = 0; i < n; i++) {
-        if (flags[i] !== flags[(i + 1) % n]) { boundary = (i + 1) % n; break; }
-      }
-      let curFlag = flags[boundary];
-      let curPts = [];
-      for (let k = 0; k < n; k++) {
-        const idx = (boundary + k) % n;
-        if (flags[idx] !== curFlag) {
+      let curFlag = flags[0];
+      let curPts = [positions[0]];
+      for (let i = 1; i < positions.length; i++) {
+        if (flags[i] !== curFlag) {
           segments.push({ visible: curFlag, pts: curPts });
           curPts = [];
-          curFlag = flags[idx];
+          curFlag = flags[i];
         }
-        curPts.push(positions[idx]);
+        curPts.push(positions[i]);
       }
-      if (curPts.length) segments.push({ visible: curFlag, pts: curPts });
+      segments.push({ visible: curFlag, pts: curPts });
       return segments;
     }
 
@@ -303,7 +297,8 @@
         const la = lookAngles(st.satrec, d);
         return !!la && Cesium.Math.toDegrees(la.elevation) > VISIBLE_ELEV_DEG;
       });
-      buildRingSegments(st.positions, flags).forEach((seg) => {
+      flags.push(flags[0]); // 对齐闭合后的 positions
+      buildSegments(st.positions, flags).forEach((seg) => {
         if (seg.pts.length < 2) return;
         st.segEntities.push(viewer.entities.add({
           polyline: {
@@ -420,11 +415,13 @@
           const d = new Date(t0 + (i / SAMPLES) * period * 1000);
           const pv = satellite.propagate(satrec, d);
           if (!pv) continue;
+          const ecf = satellite.eciToEcf(pv.position, satellite.gstime(d));
           dates.push(d);
-          positions.push(satPosition(satrec, d));
+          positions.push(new Cesium.Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000));
           const geo = satellite.eciToGeodetic(pv.position, satellite.gstime(d));
           groundTrack.push(Cesium.Cartesian3.fromRadians(geo.longitude, geo.latitude, 0));
         }
+        positions.push(positions[0]); // 闭合轨道环（ECEF 单周期首尾不重合，补一段接缝）
 
         const isFocus = (sat.name === focused);
         const st = { satrec, color, dates, positions, orbitLine: null, segEntities: [], trackEntity: null };
