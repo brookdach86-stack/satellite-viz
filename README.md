@@ -2,7 +2,7 @@
 
 # Satellite Constellation Visualization
 
-![main view](https://ghfast.top/https://raw.githubusercontent.com/brookdach86-stack/satellite-viz/main/figures/fig0_main_view.png)
+![main view](https://ghfast.top/https://raw.githubusercontent.com/brookdach86-stack/satellite-viz/master/figures/fig0_main_view.png)
 
 基于 Cesium + satellite.js 的真实轨道可视化：5 颗在轨卫星（实时 TLE）对 5 个地面站的过顶窗口计算与可见性分段渲染。
 
