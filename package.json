@@ -1,14 +1,25 @@
 {
   "name": "satellite-viz",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Real-TLE satellite constellation visualization with ground-station pass windows (Cesium + satellite.js)",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "cesium",
+    "satellite",
+    "tle",
+    "sgp4",
+    "orbit",
+    "visualization"
+  ],
+  "author": "Wain <brookdach86-stack@users.noreply.github.com>",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brookdach86-stack/satellite-viz.git"
+  },
   "type": "commonjs",
   "dependencies": {
     "cesium": "^1.147.0",
