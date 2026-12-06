@@ -1,0 +1,39 @@
+![License](https://img.shields.io/badge/License-ISC-blue)
+
+# Satellite Constellation Visualization
+
+基于 Cesium + satellite.js 的真实轨道可视化：5 颗在轨卫星（实时 TLE）对 5 个地面站的过顶窗口计算与可见性分段渲染。
+
+## 功能
+
+- **真实 TLE 轨道**：从 CelesTrak 拉取最新根数，网络失败回退离线缓存；SGP4 传播 + ECI→ECF 转换
+- **可见窗口计算**：地面站 → 卫星仰角 ≥ 0° 的过顶弧段，轨道按可见性分段着色
+- **动态视线**：地面站 → 关注卫星的实时视线，仅可见时显示
+- **地面站切换**：北京 / 上海 / 广州 / 喀什 / 青岛
+
+## 卫星与地面站
+
+| 卫星 | NORAD | 轨道倾角 |
+| ---- | ----- | -------- |
+| ISS | 25544 | 51.6° |
+| 天宫 | 48274 | 41.5° |
+| Landsat 9 | 49260 | 98.2° |
+| Sentinel-2A | 40697 | 98.6° |
+| 哈勃 | 20580 | 28.5° |
+
+地面站：北京、上海、广州、喀什、青岛。
+
+## 技术栈
+
+- [Cesium](https://cesium.com/) 1.147 — 3D 地球渲染
+- [satellite.js](https://github.com/shashwatak/satellite-js) 4.1 — SGP4 轨道传播
+- Node.js `http` 零依赖静态服务
+
+## 运行
+
+```bash
+start.bat        # 一键启动
+node server.js   # 手动启动
+```
+
+浏览器打开 <http://localhost:8080>。
