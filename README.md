@@ -2,7 +2,11 @@
 
 # Satellite Constellation Visualization
 
+![main view](https://ghfast.top/https://raw.githubusercontent.com/brookdach86-stack/satellite-viz/main/figures/fig0_main_view.png)
+
 基于 Cesium + satellite.js 的真实轨道可视化：5 颗在轨卫星（实时 TLE）对 5 个地面站的过顶窗口计算与可见性分段渲染。
+
+上图：2026-11-27 00:06 UTC，北京站对 ISS 可见（仰角 25.9°）。金色粗段为可见弧段，绿色虚线为地面站→卫星视线，左下为当日全部过顶窗口（UTC）。
 
 ## 功能
 
