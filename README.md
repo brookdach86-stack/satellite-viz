@@ -53,3 +53,7 @@ node server.js   # 手动启动
 ```
 
 浏览器打开 <http://localhost:8080>。
+
+> localhost:8080 是本地服务，必须先跑上面任一命令；服务没起时点链接是空白页。
+
+渲染：底图为 ArcGIS World Imagery（需联网，断网自动回退内置 NaturalEarthII），HiDPI 全分辨率渲染 + 4× MSAA。

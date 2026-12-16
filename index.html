@@ -380,6 +380,16 @@
         infoBox: false, selectionIndicator: false,
       });
 
+      viewer.useBrowserRecommendedResolution = false;
+      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+      viewer.scene.msaaSamples = 4;
+      viewer.imageryLayers.addImageryProvider(
+        new Cesium.ArcGisMapServerImageryProvider({
+          url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
+          enablePickFeatures: false,
+        })
+      );
+
       viewer.clock.startTime = start.clone();
       viewer.clock.stopTime = stop.clone();
       viewer.clock.currentTime = start.clone();
