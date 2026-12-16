@@ -177,7 +177,7 @@
     };
 
     const VISIBLE_ELEV_DEG = 0;
-    const SAMPLES = 360;
+    const SAMPLES = 720;
     const EARTH_R_KM = 6371;
 
     let focused = 'ISS';
@@ -377,20 +377,18 @@
         baseLayerPicker: false, geocoder: false, homeButton: false,
         sceneModePicker: false, navigationHelpButton: false,
         animation: true, timeline: true, fullscreenButton: false,
-        infoBox: false, selectionIndicator: false,
-        useBrowserRecommendedResolution: false, msaaSamples: 1,
+        infoBox: false, selectionIndicator: false, scene3DOnly: true,
+        useBrowserRecommendedResolution: false, msaaSamples: 2,
       });
 
+      // 分辨率不降（仍按设备像素比原生渲染），雾 / 地面大气 / 天空大气 / FXAA 全开
+      // 只把 MSAA 4x -> 2x：片元着色与 resolve 的填充率直接减半，边缘观感几乎无差
       viewer.resolutionScale = 1.0;
-      viewer.targetFrameRate = 30;
-      viewer.scene.fog.enabled = false;
-      viewer.scene.globe.showGroundAtmosphere = false;
-      viewer.scene.skyAtmosphere.show = false;
 
       try {
         const imagery = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
           'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
-          { enablePickFeatures: false, maximumLevel: 12 }
+          { enablePickFeatures: false }
         );
         const arcgisLayer = viewer.imageryLayers.addImageryProvider(imagery);
         viewer.imageryLayers.lowerToBottom(arcgisLayer);
@@ -472,21 +470,16 @@
         rebuildSegments(sat.name);
       });
 
-      // 地面站 → 关注卫星 动态视线（仅可见时显示）
-      viewer.entities.add({
-        polyline: {
-          positions: new Cesium.CallbackProperty((time) => {
-            const st = satStates[focused];
-            if (!st) return [];
-            const date = Cesium.JulianDate.toDate(time);
-            const la = lookAngles(st.satrec, date);
-            if (!la || Cesium.Math.toDegrees(la.elevation) <= VISIBLE_ELEV_DEG) return [];
-            return [stationCartesian, satPosition(st.satrec, date)];
-          }, false),
-          width: 2,
-          material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.LIME }),
-        },
+      // 地面站 → 关注卫星 动态视线：改用 PolylineCollection 直接改坐标，
+      // 避免 CallbackProperty 每帧销毁并重建折线几何 + 材质（主要抖动源）
+      const sightLines = new Cesium.PolylineCollection();
+      viewer.scene.primitives.add(sightLines);
+      const sightLine = sightLines.add({
+        positions: [stationCartesian, stationCartesian],
+        width: 2,
+        material: Cesium.Material.fromType('PolylineDash', { color: Cesium.Color.LIME }),
       });
+      sightLine.show = false;
 
       viewer.camera.setView({
         destination: new Cesium.Cartesian3(
@@ -526,9 +519,33 @@
 
       // 实时状态面板（关注卫星）
       const statusEl = document.getElementById('status');
-      let lastStatusMs = 0;
+      let lastStatusMs = 0, lastSightMs = 0, frames = 0, fpsFrom = performance.now(), fps = 0;
       viewer.clock.onTick.addEventListener((clock) => {
         const nowMs = performance.now();
+        frames++;
+        if (nowMs - fpsFrom >= 500) {
+          fps = (frames * 1000) / (nowMs - fpsFrom);
+          frames = 0;
+          fpsFrom = nowMs;
+        }
+        // 视线坐标按 10Hz 刷新，不再每帧重建几何
+        if (nowMs - lastSightMs >= 100) {
+          lastSightMs = nowMs;
+          const stSight = satStates[focused];
+          const dateSight = Cesium.JulianDate.toDate(clock.currentTime);
+          const laSight = stSight ? lookAngles(stSight.satrec, dateSight) : null;
+          if (laSight && Cesium.Math.toDegrees(laSight.elevation) > VISIBLE_ELEV_DEG) {
+            const p = satPosition(stSight.satrec, dateSight);
+            if (p) {
+              sightLine.positions = [stationCartesian, p];
+              sightLine.show = true;
+            } else {
+              sightLine.show = false;
+            }
+          } else {
+            sightLine.show = false;
+          }
+        }
         if (nowMs - lastStatusMs < 200) return;
         lastStatusMs = nowMs;
         const st = satStates[focused];
@@ -543,7 +560,8 @@
           (visible ? '● 可见\n' : '○ 不可见\n') +
           '仰角 ' + elev.toFixed(1) + '°\n' +
           '方位 ' + az.toFixed(1) + '°\n' +
-          '斜距 ' + la.rangeSat.toFixed(0) + ' km';
+          '斜距 ' + la.rangeSat.toFixed(0) + ' km\n' +
+          '帧率 ' + fps.toFixed(0) + ' fps';
         statusEl.style.color = visible ? '#7CFC00' : '#888';
       });
 
