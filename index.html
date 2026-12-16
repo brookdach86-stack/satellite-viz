@@ -177,7 +177,7 @@
     };
 
     const VISIBLE_ELEV_DEG = 0;
-    const SAMPLES = 720;
+    const SAMPLES = 360;
     const EARTH_R_KM = 6371;
 
     let focused = 'ISS';
@@ -378,10 +378,14 @@
         sceneModePicker: false, navigationHelpButton: false,
         animation: true, timeline: true, fullscreenButton: false,
         infoBox: false, selectionIndicator: false,
-        useBrowserRecommendedResolution: false, msaaSamples: 2,
+        useBrowserRecommendedResolution: false, msaaSamples: 1,
       });
 
-      viewer.resolutionScale = 1.25;
+      viewer.resolutionScale = 1.0;
+      viewer.targetFrameRate = 30;
+      viewer.scene.fog.enabled = false;
+      viewer.scene.globe.showGroundAtmosphere = false;
+      viewer.scene.skyAtmosphere.show = false;
 
       try {
         const imagery = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
@@ -522,7 +526,11 @@
 
       // 实时状态面板（关注卫星）
       const statusEl = document.getElementById('status');
+      let lastStatusMs = 0;
       viewer.clock.onTick.addEventListener((clock) => {
+        const nowMs = performance.now();
+        if (nowMs - lastStatusMs < 200) return;
+        lastStatusMs = nowMs;
         const st = satStates[focused];
         if (!st) { statusEl.textContent = '—'; return; }
         const la = lookAngles(st.satrec, Cesium.JulianDate.toDate(clock.currentTime));
