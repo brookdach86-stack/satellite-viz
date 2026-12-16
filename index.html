@@ -378,17 +378,25 @@
         sceneModePicker: false, navigationHelpButton: false,
         animation: true, timeline: true, fullscreenButton: false,
         infoBox: false, selectionIndicator: false,
+        useBrowserRecommendedResolution: false, msaaSamples: 4,
       });
 
-      viewer.useBrowserRecommendedResolution = false;
       viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
-      viewer.scene.msaaSamples = 4;
-      viewer.imageryLayers.addImageryProvider(
-        new Cesium.ArcGisMapServerImageryProvider({
-          url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
-          enablePickFeatures: false,
-        })
-      );
+
+      try {
+        const imagery = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
+          'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
+          { enablePickFeatures: false }
+        );
+        const arcgisLayer = viewer.imageryLayers.addImageryProvider(imagery);
+        viewer.imageryLayers.lowerToBottom(arcgisLayer);
+        for (let i = 0; i < viewer.imageryLayers.length; i++) {
+          const l = viewer.imageryLayers.get(i);
+          if (l !== arcgisLayer) l.show = false;
+        }
+      } catch (err) {
+        console.warn('ArcGIS imagery unavailable, using built-in NaturalEarthII', err);
+      }
 
       viewer.clock.startTime = start.clone();
       viewer.clock.stopTime = stop.clone();
