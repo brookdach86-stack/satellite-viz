@@ -519,6 +519,7 @@
 
       // 实时状态面板（关注卫星）
       const statusEl = document.getElementById('status');
+      const SHOW_FPS = /[?&]fps=1/.test(location.search);
       let lastStatusMs = 0, lastSightMs = 0, frames = 0, fpsFrom = performance.now(), fps = 0;
       viewer.clock.onTick.addEventListener((clock) => {
         const nowMs = performance.now();
@@ -560,8 +561,8 @@
           (visible ? '● 可见\n' : '○ 不可见\n') +
           '仰角 ' + elev.toFixed(1) + '°\n' +
           '方位 ' + az.toFixed(1) + '°\n' +
-          '斜距 ' + la.rangeSat.toFixed(0) + ' km\n' +
-          '帧率 ' + fps.toFixed(0) + ' fps';
+          '斜距 ' + la.rangeSat.toFixed(0) + ' km' +
+          (SHOW_FPS ? '\n帧率 ' + fps.toFixed(0) + ' fps' : '');
         statusEl.style.color = visible ? '#7CFC00' : '#888';
       });
 
