@@ -378,15 +378,15 @@
         sceneModePicker: false, navigationHelpButton: false,
         animation: true, timeline: true, fullscreenButton: false,
         infoBox: false, selectionIndicator: false,
-        useBrowserRecommendedResolution: false, msaaSamples: 4,
+        useBrowserRecommendedResolution: false, msaaSamples: 2,
       });
 
-      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+      viewer.resolutionScale = 1.25;
 
       try {
         const imagery = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
           'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
-          { enablePickFeatures: false }
+          { enablePickFeatures: false, maximumLevel: 12 }
         );
         const arcgisLayer = viewer.imageryLayers.addImageryProvider(imagery);
         viewer.imageryLayers.lowerToBottom(arcgisLayer);
